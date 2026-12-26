@@ -20,6 +20,8 @@ namespace Aire.Services
         Task ShowSettingsWindowAsync(string? tab = null);
         Task ShowBrowserWindowAsync();
         Task<List<ApiProviderSnapshot>> ApiListProvidersAsync();
+        Task<Aire.AppLayer.Chat.ModelComparisonApplicationService.ComparisonResult[]> ApiCompareModelsAsync(
+            IReadOnlyList<int> providerIds, string prompt, CancellationToken cancellationToken);
         Task<ApiProviderSnapshot> ApiCreateProviderAsync(
             string? name,
             string type,

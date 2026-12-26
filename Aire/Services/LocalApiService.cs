@@ -234,6 +234,8 @@ namespace Aire.Services
                     "open_settings" => await VoidToOkAsync(_handler.ShowSettingsWindowAsync(GetNullableString(request.Parameters, "tab"))),
                     "open_browser" => await VoidToOkAsync(_handler.ShowBrowserWindowAsync()),
                     "list_providers" => LocalApiResponse.OkResult(await _handler.ApiListProvidersAsync().ConfigureAwait(false)),
+                    "compare_models" => LocalApiResponse.OkResult(await _handler.ApiCompareModelsAsync(
+                        GetIntList(request.Parameters, "providerIds"), GetComparisonPrompt(request.Parameters), token).ConfigureAwait(false)),
                     "create_provider" => LocalApiResponse.OkResult(await _handler.ApiCreateProviderAsync(
                         GetNullableString(request.Parameters, "name"),
                         GetString(request.Parameters, "type"),
@@ -410,6 +412,15 @@ namespace Aire.Services
             return null;
         }
 
+        private static string GetComparisonPrompt(JsonElement? parameters)
+        {
+            if (parameters is not { ValueKind: JsonValueKind.Object } ||
+                !parameters.Value.TryGetProperty("acknowledgeCharges", out var acknowledged) ||
+                acknowledged.ValueKind != JsonValueKind.True)
+                throw new ArgumentException("acknowledgeCharges must be true; each comparison may incur two or three provider charges.");
+            return GetString(parameters, "prompt");
+        }
+
         internal static bool GetBoolOrDefault(JsonElement? element, string name, bool defaultValue)
         {
             if (element.HasValue &&
@@ -467,6 +478,21 @@ namespace Aire.Services
         {
             var value = GetString(element, name);
             return string.IsNullOrWhiteSpace(value) ? null : value;
+        }
+
+        internal static List<int> GetIntList(JsonElement? element, string name)
+        {
+            if (!element.HasValue || element.Value.ValueKind != JsonValueKind.Object ||
+                !element.Value.TryGetProperty(name, out var property) || property.ValueKind != JsonValueKind.Array)
+                throw new ArgumentException($"{name} must be an array of integers.");
+            var ids = new List<int>();
+            foreach (var item in property.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Number || !item.TryGetInt32(out var value))
+                    throw new ArgumentException($"{name} must contain only integers.");
+                ids.Add(value);
+            }
+            return ids;
         }
 
         internal static List<string>? GetStringList(JsonElement? element, string name)
@@ -545,7 +571,7 @@ namespace Aire.Services
                         window.IsSelected
                     }
                     : null,
-                "send_message" or "get_messages" or "get_trace" => null,
+                "send_message" or "compare_models" or "get_messages" or "get_trace" => null,
                 _ => result
             };
         }
@@ -632,6 +658,7 @@ namespace Aire.Services
                 new { method = "list_tool_categories", description = "List tool categories and their states", parameters = Array.Empty<object>() },
                 new { method = "set_tool_categories", description = "Enable or disable tool categories", parameters = new[] { new { name = "categories", type = "string[]", required = true } } },
                 new { method = "send_message", description = "Send a chat message", parameters = new[] { new { name = "text", type = "string", required = true }, new { name = "conversationId", type = "int?", required = false } } },
+                new { method = "compare_models", description = "Compare one prompt across two or three configured OpenAI-compatible text providers (each request may use paid tokens)", parameters = new[] { new { name = "providerIds", type = "int[]", required = true }, new { name = "prompt", type = "string", required = true }, new { name = "acknowledgeCharges", type = "bool", required = true } } },
                 new { method = "stop_ai", description = "Stop the current AI response", parameters = Array.Empty<object>() },
                 new { method = "list_pending_approvals", description = "List pending tool approval requests", parameters = Array.Empty<object>() },
                 new { method = "wait_for_pending_approval", description = "Wait for a pending tool approval to appear", parameters = new[] { new { name = "timeout_seconds", type = "int", required = false } } },

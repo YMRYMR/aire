@@ -24,7 +24,7 @@ namespace Aire.Providers
     /// Compatible providers should inherit from this class and override only
     /// the metadata or provider-specific endpoints they need to customize.
     /// </summary>
-    public class OpenAiProvider : BaseAiProvider, IImageGenerationProvider
+    public class OpenAiProvider : BaseAiProvider, IImageGenerationProvider, IDisposable
     {
         protected OpenAIService? _openAiService;
 
@@ -268,6 +268,14 @@ namespace Aire.Providers
             };
 
             _openAiService = new OpenAIService(options);
+        }
+
+        /// <summary>Releases the SDK client owned by this runtime instance.</summary>
+        public virtual void Dispose()
+        {
+            _openAiService?.Dispose();
+            _openAiService = null;
+            GC.SuppressFinalize(this);
         }
 
         internal static string ConvertFunctionCallToToolCall(string functionName, string argumentsJson)
