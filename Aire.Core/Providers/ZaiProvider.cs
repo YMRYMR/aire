@@ -72,6 +72,8 @@ namespace Aire.Providers
                 ApiVersion  = uri.AbsolutePath.Trim('/')
             };
 
+            // The base initialization created a client with the standard /v1 path.
+            _openAiService?.Dispose();
             _openAiService = new OpenAIService(options);
         }
 

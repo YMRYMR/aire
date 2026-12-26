@@ -559,6 +559,7 @@ Loopback-only TCP listener on `127.0.0.1:51234`. Line-delimited JSON. DPAPI-encr
 Provides:
 
 - Send messages, switch providers and models
+- Compare a single prompt using two or three configured OpenAI-compatible text providers. This is a separate, text-only request with no conversation history, attachments, tool execution, or change to the active chat. Comparison sends two or three requests, each of which may incur provider charges; the comparison does not write conversation or usage-dashboard records. The caller must explicitly acknowledge this with `acknowledgeCharges: true`. Comparison is rejected if the orchestrator or chat processing is active when the request starts; it does not reserve the app or prevent later activity. Responses are capped at 1,024 output tokens and each request has a two-minute maximum timeout. Use `list_providers` to find the enabled provider IDs, then call `compare_models` with `{"providerIds":[1,2],"prompt":"Your prompt","acknowledgeCharges":true}` as the parameters. Each result includes the provider ID, model, text response, reported tokens, elapsed milliseconds, and a per-provider success/error status. Results follow the requested provider order. This first local-API slice supports OpenAI, Groq, OpenRouter, Mistral, DeepSeek, Inception, and Zai; other provider types (including CLI/session providers) are rejected before any requests.
 - Inspect app state, list top-level windows
 - Select and capture windows
 - Manage conversations (create, delete, rename, branch)

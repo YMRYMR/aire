@@ -46,6 +46,18 @@ namespace Aire
                     .BuildProviderSnapshots(providers);
             });
 
+        public async Task<Aire.AppLayer.Chat.ModelComparisonApplicationService.ComparisonResult[]> ApiCompareModelsAsync(
+            IReadOnlyList<int> providerIds, string prompt, CancellationToken cancellationToken)
+            => await DispatchAsync(async () =>
+            {
+                await AppStartupState.WaitUntilReadyAsync();
+                var providers = await _providerFactory.GetConfiguredProvidersAsync();
+                if (_agentModeService?.IsActive == true || _isProcessing)
+                    throw new ArgumentException("Stop the orchestrator and wait for active chat processing before comparing models.");
+                return await new Aire.AppLayer.Chat.ModelComparisonApplicationService()
+                    .CompareAsync(providers, providerIds, prompt, cancellationToken);
+            });
+
         public async Task<List<ConversationSummary>> ApiListConversationsAsync(string? search = null)
             => await DispatchAsync(async () =>
             {

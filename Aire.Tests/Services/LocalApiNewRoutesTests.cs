@@ -364,6 +364,42 @@ public sealed class LocalApiNewRoutesTests
 
     // ── Stub handler ─────────────────────────────────────────────────────────
 
+    [Fact]
+    public async Task CompareModelsRoute_PassesIdsAndPrompt_WithoutTracingResponseContent()
+    {
+        var stub = new StubApiCommandHandler();
+        using var service = new LocalApiService(stub);
+        var response = await service.DispatchAsync(new LocalApiRequest
+        {
+            Method = "compare_models",
+            Parameters = JsonDocument.Parse("""{"providerIds":[7,3],"prompt":"Compare me","acknowledgeCharges":true}""").RootElement.Clone()
+        }, CancellationToken.None);
+        Assert.True(response.Ok);
+        Assert.Equal(new[] { 7, 3 }, stub.LastComparisonProviderIds);
+        Assert.Equal("Compare me", stub.LastComparisonPrompt);
+        Assert.Null(LocalApiService.GetTraceDataForLogging("compare_models", response.Result));
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"providerIds":[1,"2"],"prompt":"test","acknowledgeCharges":true}""")]
+    [InlineData("""{"providerIds":[1,2],"prompt":"test"}""")]
+    [InlineData("""{"providerIds":[1,2],"prompt":"test","acknowledgeCharges":false}""")]
+    [InlineData("""{"providerIds":[1,2],"prompt":"test","acknowledgeCharges":"true"}""")]
+    public async Task CompareModelsRoute_RejectsMissingOrMalformedIds(string parameters)
+    {
+        var stub = new StubApiCommandHandler();
+        using var service = new LocalApiService(stub);
+        var response = await service.DispatchAsync(new LocalApiRequest
+        {
+            Method = "compare_models",
+            Parameters = JsonDocument.Parse(parameters).RootElement.Clone()
+        }, CancellationToken.None);
+        Assert.False(response.Ok);
+        Assert.Equal("INVALID_PARAMS", response.ErrorCode);
+        Assert.DoesNotContain("compare_models", stub.CalledMethods);
+    }
+
     private sealed class StubApiCommandHandler : IApiCommandHandler
     {
         public List<string> CalledMethods { get; } = new();
@@ -398,6 +434,19 @@ public sealed class LocalApiNewRoutesTests
         {
             CalledMethods.Add("list_providers");
             return Task.FromResult(new List<ApiProviderSnapshot>());
+        }
+
+        public IReadOnlyList<int>? LastComparisonProviderIds { get; private set; }
+        public string? LastComparisonPrompt { get; private set; }
+        public Task<Aire.AppLayer.Chat.ModelComparisonApplicationService.ComparisonResult[]> ApiCompareModelsAsync(
+            IReadOnlyList<int> providerIds, string prompt, CancellationToken cancellationToken)
+        {
+            CalledMethods.Add("compare_models");
+            LastComparisonProviderIds = providerIds;
+            LastComparisonPrompt = prompt;
+            return Task.FromResult(new[] {
+                new Aire.AppLayer.Chat.ModelComparisonApplicationService.ComparisonResult(providerIds[0], "Test", "model", true, "answer", 8, 10, null)
+            });
         }
 
         public Task<ApiProviderSnapshot> ApiCreateProviderAsync(
